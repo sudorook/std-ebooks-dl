@@ -19,18 +19,38 @@
 
 set -euo pipefail
 
-PREFIX="https://standardebooks.org/ebooks"
+SITE="https://standardebooks.org"
+PREFIX="${SITE}/ebooks"
+
+# The download URL returns an interstitial HTML page whose <meta refresh> points
+# at the real file with a server-issued, expiring ?download-token=... attached.
+function get_download_url {
+  local page="${1}"
+  curl -s -f "${page}" |
+    grep -o 'url=[^"]*download-token=[^"]*' |
+    head -n 1 |
+    sed 's/^url=//'
+}
 
 function download_epubs {
   local line
   local file
+  local url
   while read -r line; do
     file="${line//\//_}.epub"
     # file="${line//\//_}_advanced.epub"
     if ! [ -f "${file}" ]; then
       echo -n "${file@Q}... "
-      curl -s -o "${file}" "${PREFIX}/${line}/downloads/${file}?source=download"
-      echo "done."
+      url="$(get_download_url "${PREFIX}/${line}/downloads/${file}" || true)"
+      if [ -z "${url}" ]; then
+        echo "failed (no download token found)."
+      elif ! curl -s -f -o "${file}" "${SITE}${url}" ||
+        [ "$(head -c 2 "${file}")" != "PK" ]; then
+        rm -f "${file}"
+        echo "failed (not an epub)."
+      else
+        echo "done."
+      fi
       sleep $((RANDOM % 10 + 5))
     else
       echo "${file@Q} already exists. Skipping."
