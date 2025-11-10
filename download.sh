@@ -31,7 +31,7 @@ function download_epubs {
       echo -n "${file@Q}... "
       curl -s -O "${PREFIX}/${line}/downloads/${file}?source=download" -o ${file}
       echo "done."
-      sleep $((RANDOM % 10 + 10))
+      sleep $((RANDOM % 10 + 5))
     else
       echo "${file@Q} already exists. Skipping."
     fi
